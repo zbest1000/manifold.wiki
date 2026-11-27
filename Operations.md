@@ -11,7 +11,7 @@ single quiet line when nothing is: connections that are down, routes and histori
 with rejected points or a pending backlog that keeps growing, alert rules firing or
 breached, enabled mappings that are not publishing with the first reason, and stored
 objects with a broken reference, from `GET /api/system/broken-references`), **Sources** (MQTT brokers, Devices, OPC UA servers,
-Topics, Ingest rate), **Data flow** (pipeline routes and what they delivered, historian
+Topics, Ingest), **Data flow** (pipeline routes and what they delivered, historian
 points and what is queued, tag values published and how many the deadband held back,
 alert events and rules configured), **Connections** (every broker, device and OPC UA
 connection with its state, problems first) and **Latest values**:
@@ -60,8 +60,9 @@ npm start
   `server/services/authConfig.js` (also quoted in
   [ARCHITECTURE.md](https://github.com/zbest1000/manifold/blob/main/ARCHITECTURE.md#security-model)).
   Everything else non-GET is refused, over HTTP and over the socket.
-- Viewers do not see alert **webhook URLs** (Slack/Teams URLs are credentials);
-  they see only that one is set.
+- Nobody sees alert **webhook URLs** back (Slack/Teams URLs are credentials): every role
+  sees only that one is set and the service it calls (its origin). Saving a rule without
+  `webhookUrl` keeps the stored one; the editor offers **Replace** and **Remove**.
 
 Auth is enforced identically on the REST API **and** the Socket.IO handshake —
 the socket can publish and actuate, so it is gated the same way. See
@@ -101,9 +102,18 @@ the network. Exposing an open instance off-host is a deliberate act:
 MANIFOLD_HOST=0.0.0.0 npm start   # UNAUTHENTICATED and on the network — you were warned
 ```
 
-The Docker demo already does this safely: it binds `0.0.0.0` inside the
-container but maps only to host loopback (`127.0.0.1:5000:5000`), so `docker
-compose up` is reachable at `localhost` and nowhere else until you set a token.
+The Docker demo does this: it binds `0.0.0.0` inside the container but maps only
+to host loopback (`127.0.0.1:5000:5000`), so `docker compose up` is reachable at
+`localhost` and nowhere else. Because it is not bound to loopback, the `Host` check
+below does not apply to it; set a token if it runs for long.
+
+An open instance on loopback also checks the `Host` header: it answers only to
+`localhost`, `127.x` and `::1`, and refuses any other name with 421. A web page on
+another site whose name was re-pointed at `127.0.0.1` (DNS rebinding) therefore cannot
+drive it, and the Socket.IO connection refuses foreign `Origin`s. If you reach a
+token-less local instance by another name (an `/etc/hosts` alias), list it in
+`MANIFOLD_ALLOWED_HOSTS` (comma-separated). With a token, or a non-loopback bind,
+the token is the protection and any `Host` is accepted.
 
 ### Named tokens
 
@@ -125,6 +135,15 @@ until the window passes. Successful requests are unaffected. A separate general
 limiter caps overall `/api` traffic (default 600 requests/minute per IP;
 `MANIFOLD_RATE_MAX` / `MANIFOLD_RATE_WINDOW_MS`), and `helmet` sets standard
 security headers on every response.
+
+**Behind a reverse proxy** every request arrives from the proxy's address, so without
+more configuration all users share one rate-limit bucket and one auth-failure counter,
+and the audit log records the proxy. Set `MANIFOLD_TRUST_PROXY` to the number of proxy
+hops in front of Manifold (`1` for one nginx/Traefik/IIS) or to the proxy addresses or
+subnets (`10.0.0.5,10.0.1.0/24`, `loopback`); the client address is then taken from
+`X-Forwarded-For`. It is off by default. `true` is refused with a startup warning: it
+would trust any `X-Forwarded-For`, so every client could choose its own address and step
+around the limits. Do not set it when Manifold is reached directly.
 
 ### Network safety (egress guard)
 
@@ -148,11 +167,31 @@ What the guard covers, and how strongly:
 | **Device drivers** (every protocol, TCP, UDP, HTTP and WebSocket) | checked when a device is saved, tested or started. A hostname is resolved and validated in the server process; the validated address is passed to the driver host, which connects to **that address** (the hostname stays for display), so there is no re-resolution window. The name is re-resolved whenever a driver host restarts and every 30 s for running devices; if it now resolves to a blocked address the device goes offline with that reason instead of connecting. **Loopback is allowed only with `MANIFOLD_ALLOW_LOOPBACK_DEVICES=1`** (for simulators; the server warns at startup when set). Metadata ranges stay blocked either way. A refused device shows as Stopped with the reason |
 
 **Not covered:** MQTT broker hosts, OPC UA endpoints, and historian / database
-URLs are **not** checked. (The public test-broker presets in the connect form only fill the
+URLs are **not** checked against private or loopback ranges: a broker or historian on
+`localhost` or the LAN is the normal setup. (The public test-broker presets in the connect form only fill the
 form: they are public host names, so they would pass the guard, and a preset added twice is refused by
-the usual duplicate-broker rule.) They are connections an admin configures by hand, and
-an admin can point them anywhere the server can reach. Treat admin tokens
+the usual duplicate-broker rule.) They **do** refuse **link-local and cloud-metadata**
+targets: 169.254.0.0/16 (including `169.254.169.254`), fe80::/10, the metadata helper
+addresses of Azure, Alibaba, Oracle and AWS (IPv6), and metadata host names such as
+`metadata.google.internal`. A save is answered 403; a connection whose name later resolves
+to such an address fails to connect with *link-local or cloud-metadata address* as its
+last error (MQTT on every reconnect, OPC UA before every session, historians before every
+request). Otherwise they are connections an admin configures by hand, and
+an admin can point them anywhere else the server can reach. Treat admin tokens
 accordingly, and use network policy for these.
+
+### Stored secrets and address changes
+
+Passwords, tokens and community strings are never sent back to the browser, so an editor
+keeps the stored one when its field is left blank. That only holds while the address stays
+the same: when the scheme, host or port changes (for a URL, its origin) and the secret is
+left blank, the save is refused with 400 `{ code: "secret-required", field }` and the form
+shows *The address changed, so the password must be entered again* next to the field.
+Otherwise anyone with an admin token could move a connection to a server of their own and
+receive the stored password. It applies to brokers, the broker admin API URL, historians,
+OPC UA connections, devices (and the device connection test), and to config import: an
+imported historian or device whose endpoint differs from the stored one is imported without
+the stored secret. Renaming, or changing only a path, keeps the secret.
 
 ### CORS
 
@@ -202,7 +241,7 @@ With auth enabled `/metrics` returns 401 without a token; set
 | `manifold_broker_messages_received_total`, `manifold_broker_topics` | per-broker ingest |
 | `manifold_broker_canary_state` (`state` ok/slow/failing/not-permitted/pending/unknown, 1 for the current one), `manifold_broker_canary_success_ratio`, `manifold_broker_canary_latency_ms` (`quantile` 0.5/0.95), `manifold_broker_canary_last_success_age_seconds`, `manifold_broker_canary_probes_total` | the opt-in [broker canary](Broker-Setup#broker-canary-opt-in-round-trip-probe); only brokers that turned it on appear |
 | `manifold_broker_posture_findings` (`severity` high/medium/low/info) | security findings per broker, see [Security posture](Broker-Setup#security-posture) |
-| `manifold_pipeline_messages_total` | per-route pipeline counters, `result` = `matched`, `delivered`, `error`, `loop_blocked` |
+| `manifold_pipeline_messages_total` | per-route pipeline counters, `result` = `matched`, `routed`, `delivered`, `rejected`, `error`, `loop_blocked` |
 | `manifold_pipeline_pending_points` (`route`) | points a route handed to a historian target that are still waiting (queued or spilled) |
 | `manifold_outbox_points_total`, `manifold_outbox_queued_points`, `manifold_outbox_pending_points`, `manifold_outbox_spill_bytes` | historian store-and-forward: `result` = `written`, `spilled`, `dropped`; queue depth; points waiting in memory and on disk; spill size |
 | `manifold_recorder_points_total` | points per recording |
@@ -258,14 +297,8 @@ because anything with a matching id is overwritten.
 
 ## Alerts
 
-Alert rules, active alarms (with acknowledgement) and the durable alarm history are on the
-**Alerts** page; the full reference is **[Alerts](Alerts)**. In short: rules have a severity
-(info, warning, critical); value rules have a sustain time and a clear value against flapping; firing
-alarms can be acknowledged with a note (who and when are recorded; an acknowledgement never silences
-an alarm and ends when it clears); every event is kept in `alerts.jsonl` in the data directory (two
-size-capped segments, `MANIFOLD_ALERT_HISTORY_MAX_BYTES`, default 8 MiB), and alarms that were active
-when the server stopped are closed as *Ended by restart* and re-fire from live data if the condition
-still holds.
+Alert rules, active alarms, acknowledgement and the durable alarm history are described in
+**[Alerts](Alerts)**, with their metrics and API.
 
 ## Broker health in operation
 
@@ -330,33 +363,10 @@ Two optional read-outs per MQTT broker, both described in [Broker setup](Broker-
 
 ## Upgrade notes: behaviour changes an operator must know
 
-Collected from the changelog; each is verified against the code.
-
-- **The UI was redesigned.** Every page was rebuilt; routes and URLs are unchanged. The Tags
-  wizard is now the mapping editor, Devices is a table with a drawer and a full-page form,
-  and the graph styles are Standard, Schematic and Monochrome (old stored ids map to the nearest).
-  Light, dark and system themes are new (the preference is `tc.theme` in the browser).
-- **`device-values` is one Socket.IO event per 250 ms flush** carrying every touched device
-  (`{ batch: [{ deviceId, values }] }`), reliable when it carries a quality change. Anything
-  that listened to per-device events must read the batch. The contract is in
-  [ARCHITECTURE.md](https://github.com/zbest1000/manifold/blob/main/ARCHITECTURE.md#socketio-events).
-- **Devices are validated at save**: unique names, driver options, S7 rack and slot. A device that
-  used to save and then sit offline is now refused with the driver's message.
-- **A historian that something still uses cannot be deleted** (409 naming the pipeline routes,
-  recordings and mappings). Pipeline source filters, `repath` targets, model targets and recorder
-  filters are validated as MQTT topics; an invalid one that used to save is refused.
-- **Bulk device creation is all-or-nothing**, one request, at most 200 rows.
-- **Viewer allowlist** gained mapping preview and name suggestions and CESMII history.
-- **A mapping's Retain values is off by default**; a Bad sample is recorded in history when a source
-  goes offline, for plain mappings too; `_meta` and `_status` that fail to publish (broker not yet
-  connected) are retried on a 15 s timer.
-- **Mapping options**: with none of the new options (selection rules, overrides, fields, context)
-  a mapping publishes byte for byte what it did before; this is asserted against a captured fixture.
-- **Sparkplug host STATE sessions** reconnect with the new settings when started again after a
-  broker edit; they do not notice an edit by themselves.
-- **Recordings** can be paused and resumed (the pause/resume control on the Recorder tab).
-- Earlier changes (fail-closed auth, `/metrics` needs a token, webhooks pass the egress guard,
-  device targets guarded) are listed in the README.
+Upgrading from 1.0.0? The behaviour changes that can break a script, a bookmark or a deployment
+(auth that fails closed, secrets that must be re-entered when an address changes, the `device-values`
+event shape, stricter validation, the egress guard on webhooks and devices, and more) are listed once,
+in the [CHANGELOG's upgrade notes](https://github.com/zbest1000/manifold/blob/main/CHANGELOG.md#upgrade-notes).
 
 ## Limits that protect the server
 
@@ -375,7 +385,7 @@ Collected from the changelog; each is verified against the code.
 | Trends CSV export | 1,000,000 rows | `MANIFOLD_EXPORT_MAX_ROWS` | The file stops with a `# Truncated` line |
 
 See the full list of settings in the
-[README](https://github.com/zbest1000/manifold#environment-variables).
+[README](https://github.com/zbest1000/manifold#configuration).
 
 ## Data directory
 
@@ -399,16 +409,26 @@ are lost), after the bad file is kept as `profiles.json.bak`. Pending writes
 are flushed on shutdown and on exit; a hard kill (SIGKILL, power loss) can lose
 only the edits of the current instant.
 
+**When the data directory cannot be written** (disk full, permissions, a read-only mount),
+saves still answer OK but only change the running server. `GET /api/system/status` then
+answers `"status": "degraded"` with `storage.profiles` (configuration) and
+`storage.alertJournal` (alert history) saying which store failed and why; Overview lists
+each under **Needs attention** and the Health page shows a banner *Storage degraded:
+changes are not being saved*. Free space or fix the permissions: the next save writes
+everything again. Until then, changes are lost on restart.
+
 ## Docker image
 
 Every `v*` tag publishes `ghcr.io/zbest1000/manifold` — server plus built UI
-in one container:
+in one container. The image sets no token and no `MANIFOLD_HOST`, so without
+`MANIFOLD_AUTH_TOKEN` it binds `127.0.0.1` inside the container and a published
+port reaches nothing:
 
 ```bash
 docker run -p 5000:5000 \
   -v manifold-data:/data \
-  -e MANIFOLD_AUTH_TOKEN=... \
-  ghcr.io/zbest1000/manifold:latest
+  -e MANIFOLD_AUTH_TOKEN=$(openssl rand -hex 24) \
+  ghcr.io/zbest1000/manifold:1.1.0
 ```
 
 The image sets `MANIFOLD_DATA_DIR=/data` — mount a volume there or your
