@@ -1,4 +1,4 @@
-# 🧭 Install guide
+# Install guide
 
 > **Goal:** Manifold running on a computer in your plant, opening in a browser, and starting again by
 > itself after a reboot. No experience with a terminal is needed. Take the steps in order.
@@ -34,20 +34,20 @@ Some words used on this page:
 
   | System | Status |
   |---|---|
-  | Linux with systemd (Ubuntu, Debian, Red Hat and most others) | The installer was checked with test tools and a rehearsal run, but has not yet run on a real system |
+  | Linux with systemd (Ubuntu, Debian, Red Hat and most others) | The installer has been checked with test tools and a rehearsal run, but has **not run on a real system yet** |
   | Windows | The installer has **not been tested on a real Windows machine yet** |
   | macOS | The installer has **not been tested on a real Mac yet** |
-  | Anything that runs Docker | The Docker files were checked, but the image has not been built and run yet |
+  | Anything that runs Docker | The image is published with each release, but the image and the Compose file have **not been run on a real machine yet** |
 
-  The untested ones are written down in
-  [Known issues](https://github.com/zbest1000/manifold/blob/main/docs/KNOWN-ISSUES.md). Try them on a
-  test machine first.
+  The details are in
+  [Known issues](https://github.com/zbest1000/manifold/blob/main/docs/KNOWN-ISSUES.md). Try an
+  untested route on a test machine first.
 - **Disk space.** The download is 9 MB (`.tar.gz`) or 12 MB (`.zip`), and 43 MB unpacked (measured for
-  version 1.1.0). The installer makes a second copy, so count about 90 MB for Manifold. Node.js needs
+  version 1.2.0). The installer makes a second copy, so count about 90 MB for Manifold. Node.js needs
   roughly 100 to 200 MB more (an estimate; it depends on the system). What grows over time is the data:
   message history, recordings and data waiting for a historian. **1 GB free is a comfortable start**
   (an estimate).
-- **Memory.** A freshly started Manifold with nothing connected used about 145 MB here (one
+- **Memory.** A freshly started Manifold with nothing connected used about 145 MB (one
   measurement on Linux). Each device protocol you use starts one more helper program, limited to
   512 MB each. **1 GB of free memory is enough to begin; plan 2 GB or more for a busy plant** (both are
   estimates, not tested limits).
@@ -129,13 +129,6 @@ The first number must be 20 or more. If it is exactly 20, the second number must
 
 ## 3. Download the release file
 
-> **If the Releases page is empty:** no release has been published yet. Then there is no release file
-> and no Docker image to download. Someone with developer tools can build the release file from the
-> source code: see
-> [Releasing: release archives](https://github.com/zbest1000/manifold/blob/main/docs/RELEASING.md#release-archives).
-> Or run Manifold from the source code: see the
-> [README quick start](https://github.com/zbest1000/manifold#quick-start).
-
 1. Open <https://github.com/zbest1000/manifold/releases> in a browser.
 2. Find the newest release at the top. It has the label **Latest**.
 3. Under it, find the list called **Assets**. Click the word **Assets** if the list is closed.
@@ -146,11 +139,11 @@ The first number must be 20 or more. If it is exactly 20, the second number must
    | Linux, macOS | `manifold-<version>.tar.gz` |
    | Windows | `manifold-<version>.zip` |
 
-   `<version>` is a number such as `1.1.0`. This page uses `1.1.0` in its examples. Use the number of the
+   `<version>` is a number such as `1.2.0`. This page uses `1.2.0` in its examples. Use the number of the
    file you downloaded.
 5. Save it in your **Downloads** folder.
 
-![Which file to download: a drawing of the Releases page. Under Assets, manifold-1.1.0.tar.gz is for Linux and macOS and manifold-1.1.0.zip is for Windows. SHA256SUMS is optional. The two Source code entries are crossed out.](images/install/download.svg)
+![Which file to download: a drawing of the Releases page. Under Assets, manifold-1.2.0.tar.gz is for Linux and macOS and manifold-1.2.0.zip is for Windows. SHA256SUMS is optional. The two Source code entries are crossed out.](images/install/download.svg)
 
 **Do not download "Source code (zip)" or "Source code (tar.gz)".** Those hold the program's source
 text for developers. They cannot run until a developer builds them.
@@ -182,13 +175,13 @@ You can skip this. It proves the file was not damaged or changed on the way.
    Windows (PowerShell):
 
    ```text
-   (Get-FileHash .\manifold-1.1.0.zip -Algorithm SHA256).Hash
+   (Get-FileHash .\manifold-1.2.0.zip -Algorithm SHA256).Hash
    ```
 
 **You should see**, on Linux and macOS:
 
 ```text
-manifold-1.1.0.tar.gz: OK
+manifold-1.2.0.tar.gz: OK
 ```
 
 On Windows you see a long line of letters and digits. Open `SHA256SUMS` in Notepad and compare it
@@ -202,7 +195,7 @@ If it says `FAILED`, or the letters differ: delete the file and download it agai
 
 The release file is a packed folder. Unpack it first.
 
-- **Windows:** right-click `manifold-1.1.0.zip`, choose **Extract All...**, then **Extract**.
+- **Windows:** right-click `manifold-1.2.0.zip`, choose **Extract All...**, then **Extract**.
 - **Linux, macOS:** open a terminal and run these two commands, one after the other:
 
   ```bash
@@ -210,14 +203,14 @@ The release file is a packed folder. Unpack it first.
   ```
 
   ```bash
-  tar -xzf manifold-1.1.0.tar.gz
+  tar -xzf manifold-1.2.0.tar.gz
   ```
 
   `tar` prints nothing when it works.
 
-You now have a folder named `manifold-1.1.0`.
+You now have a folder named `manifold-1.2.0`.
 
-![What is inside the folder manifold-1.1.0: INSTALL.txt is the short instructions, service holds the installers for linux, windows, macos and docker, bin starts Manifold by hand. manifold.env.example explains every setting. The folders server and client are the program and the web page, to leave as they are.](images/install/folder.svg)
+![What is inside the folder manifold-1.2.0: INSTALL.txt is the short instructions, service holds the installers for linux, windows, macos and docker, bin starts Manifold by hand. manifold.env.example explains every setting. The folders server and client are the program and the web page, to leave as they are.](images/install/folder.svg)
 
 | Item | What it is | Do you need it? |
 |---|---|---|
@@ -296,7 +289,7 @@ This installs Manifold as a service: it starts at boot and restarts by itself.
 2. Go into the unpacked folder:
 
    ```bash
-   cd ~/Downloads/manifold-1.1.0
+   cd ~/Downloads/manifold-1.2.0
    ```
 
 3. Optional rehearsal. This prints every step the installer would take and changes nothing:
@@ -312,12 +305,12 @@ This installs Manifold as a service: it starts at boot and restarts by itself.
    sudo ./service/linux/install.sh
    ```
 
-**You should see** this at the end (taken from a rehearsal run; your address and token differ):
+**You should see** this at the end (your address and token differ):
 
 ```text
 ==> Waiting for Manifold to answer
 
-Manifold 1.1.0 is running as the 'manifold' service.
+Manifold 1.2.0 is running as the 'manifold' service.
   Open:      http://192.0.2.2:5000   (from this machine: http://localhost:5000)
   Token:     <64 letters and digits>
              The web page asks for it once. It is stored in /etc/manifold/manifold.env (readable by root only)
@@ -345,14 +338,14 @@ sudo grep MANIFOLD_AUTH_TOKEN /etc/manifold/manifold.env
 | `Node.js is installed under a home directory` | Install Node.js for the whole system ([section 2](#2-get-nodejs)) |
 | `systemctl was not found` or `systemd is not running` | This Linux has no systemd. Use route D or E |
 | `does not look like a Manifold release folder` | You are in the wrong folder, or you downloaded "Source code". See sections 3 and 4 |
-| `Manifold did not become ready` | The lines above that message are Manifold's log. Look them up in [section 11](#11-if-something-goes-wrong) |
+| `Manifold did not become ready` | The lines below that message are Manifold's log. Look them up in [section 11](#11-if-something-goes-wrong) |
 
 Next: [section 7](#7-open-it-in-your-browser).
 
 ### B. Windows
 
-> **Not tested on a real Windows machine yet.** The scripts were written and reviewed line by line, but
-> never run on Windows. Try this on a test machine first, and please report what happens.
+> **Not tested on a real Windows machine yet.** The scripts have never been run on Windows. Try this
+> on a test machine first, and please report what happens.
 
 This installs Manifold as a scheduled task named `Manifold`. It starts at boot and restarts by itself.
 
@@ -361,7 +354,7 @@ This installs Manifold as a scheduled task named `Manifold`. It starts at boot a
 3. Go into the unpacked folder (the one where you can see `INSTALL.txt`):
 
    ```text
-   cd "$HOME\Downloads\manifold-1.1.0\manifold-1.1.0"
+   cd "$HOME\Downloads\manifold-1.2.0\manifold-1.2.0"
    ```
 
    If that fails with *Cannot find path*, open the folder in File Explorer, click the address bar,
@@ -378,10 +371,10 @@ This installs Manifold as a scheduled task named `Manifold`. It starts at boot a
    .\service\windows\install.ps1
    ```
 
-**You should see**, according to the script (not yet seen on a real machine):
+**You should see** this (it is what the script prints; it has not yet been seen on a real machine):
 
 ```text
-Manifold 1.1.0 is running (scheduled task 'Manifold', account NT AUTHORITY\LOCAL SERVICE).
+Manifold 1.2.0 is running (scheduled task 'Manifold', account NT AUTHORITY\LOCAL SERVICE).
   Open:      http://<address of this computer>:5000   (from this computer: http://localhost:5000)
   Token:     <64 letters and digits>
              The web page asks for it once. It is stored in C:\ProgramData\Manifold\manifold.env (administrators only)
@@ -407,20 +400,20 @@ administrator. The token is on the line that starts with `MANIFOLD_AUTH_TOKEN=`.
 | `Node.js was not found` | Go back to [section 2](#2-get-nodejs), then open a **new** PowerShell window |
 | `Node.js is installed in your user profile` | Install Node.js with the installer from nodejs.org, for all users |
 | `does not look like a Manifold release folder` | You are in the wrong folder (step 3), or you downloaded "Source code" |
-| `Manifold did not become ready` | The lines above it are Manifold's log. Look them up in [section 11](#11-if-something-goes-wrong) |
+| `Manifold did not become ready` | The lines below it are Manifold's log. Look them up in [section 11](#11-if-something-goes-wrong) |
 
 Next: [section 7](#7-open-it-in-your-browser).
 
 ### C. macOS
 
-> **Not tested on a real Mac yet.** The script was checked with test tools and a rehearsal run on
-> Linux, but never run on macOS. Try this on a test machine first, and please report what happens.
+> **Not tested on a real Mac yet.** The script has never been run on macOS. Try this on a test
+> machine first, and please report what happens.
 
 1. Open **Terminal** (press Command and Space, type `Terminal`, press Enter).
 2. Go into the unpacked folder:
 
    ```bash
-   cd ~/Downloads/manifold-1.1.0
+   cd ~/Downloads/manifold-1.2.0
    ```
 
 3. Optional rehearsal. This prints the steps and changes nothing:
@@ -435,10 +428,10 @@ Next: [section 7](#7-open-it-in-your-browser).
    sudo ./service/macos/install.sh
    ```
 
-**You should see**, according to the script (not yet seen on a real Mac):
+**You should see** this (it is what the script prints; it has not yet been seen on a real Mac):
 
 ```text
-Manifold 1.1.0 is running (launchd daemon com.manifold.server).
+Manifold 1.2.0 is running (launchd daemon com.manifold.server).
   Open:      http://<address of this Mac>:5000   (from this Mac: http://localhost:5000)
   Token:     <64 letters and digits>
              The web page asks for it once. It is stored in /usr/local/etc/manifold/manifold.env and is not shown again: copy it now.
@@ -459,16 +452,16 @@ Next: [section 7](#7-open-it-in-your-browser).
 
 ### D. Docker Compose
 
-> The Docker files were checked, but the image has not been built and run yet (see
-> [Known issues](https://github.com/zbest1000/manifold/blob/main/docs/KNOWN-ISSUES.md)). The image is
-> published together with a release. If the Releases page is empty, the image does not exist yet.
+> **Not run on a real machine yet.** The image is published with each release, but nobody has yet run
+> it, or this Compose file, on a real machine (see
+> [Known issues](https://github.com/zbest1000/manifold/blob/main/docs/KNOWN-ISSUES.md)).
 
 You need Docker with the `docker compose` command, already working.
 
 1. Open a terminal and go to the Docker folder inside the unpacked folder:
 
    ```bash
-   cd ~/Downloads/manifold-1.1.0/service/docker
+   cd ~/Downloads/manifold-1.2.0/service/docker
    ```
 
 2. Make your own settings file from the example. On Linux and macOS:
@@ -520,7 +513,7 @@ Then run `docker compose up -d` again.
 | You see | What to do |
 |---|---|
 | `set MANIFOLD_AUTH_TOKEN in .env (see .env.example)` | Step 3 was skipped, or the file is not named exactly `.env` |
-| An error that the image cannot be found or pulled | No release is published yet, or this computer cannot reach `ghcr.io` |
+| An error that the image cannot be found or pulled | The version on the `image:` line of `compose.yml` is not published, or this computer cannot reach `ghcr.io` |
 | STATUS stays `unhealthy` or `Restarting` | Run `docker compose logs` and look the message up in [section 11](#11-if-something-goes-wrong) |
 
 Next: [section 7](#7-open-it-in-your-browser).
@@ -535,13 +528,13 @@ Manifold stops.
    Linux, macOS:
 
    ```bash
-   cd ~/Downloads/manifold-1.1.0
+   cd ~/Downloads/manifold-1.2.0
    ```
 
    Windows (PowerShell):
 
    ```text
-   cd "$HOME\Downloads\manifold-1.1.0\manifold-1.1.0"
+   cd "$HOME\Downloads\manifold-1.2.0\manifold-1.2.0"
    ```
 
 2. Optional: check that everything is in place, without starting.
@@ -564,10 +557,10 @@ Manifold stops.
     OK   Node.js         v22.23.5
    WARN  access token    not set: Manifold will answer on this machine only (bin/manifold --print-token-help)
     OK   port            127.0.0.1:5000 is free
-    OK   data directory  /home/you/Downloads/manifold-1.1.0/data (will be created)
+    OK   data directory  /home/you/Downloads/manifold-1.2.0/data (will be created)
     OK   web UI          built client found
 
-   Would start: Manifold 1.1.0 on 127.0.0.1:5000, data directory /home/you/Downloads/manifold-1.1.0/data, no token (this machine only).
+   Would start: Manifold 1.2.0 on 127.0.0.1:5000, data directory /home/you/Downloads/manifold-1.2.0/data, no token (this machine only).
    All checks passed.
    ```
 
@@ -589,7 +582,7 @@ Manifold stops.
 **You should see** this, and then the terminal stays busy. That is correct: Manifold is running.
 
 ```text
-Manifold 1.1.0 listening on 127.0.0.1:5000 (data directory /home/you/Downloads/manifold-1.1.0/data, pid 3568)
+Manifold 1.2.0 listening on 127.0.0.1:5000 (data directory /home/you/Downloads/manifold-1.2.0/data, pid 3568)
 
 ================================================================================
  NO ACCESS TOKEN IS SET: Manifold answers on THIS MACHINE ONLY (http://localhost:5000).
@@ -709,7 +702,7 @@ http://localhost:5000/ready
 **You should see:**
 
 ```text
-{"status":"ready","version":"1.1.0"}
+{"status":"ready","version":"1.2.0"}
 ```
 
 ### Where is the log?
@@ -861,8 +854,8 @@ shows a number after `status=`; that is the exit code in the table.
 
 Problems after the install (no data, devices, mappings): [Troubleshooting](Troubleshooting).
 
-The SmartScreen and Gatekeeper rows are what these systems usually do with downloaded files. They
-were not reproduced here, because the Windows and macOS routes are not tested yet.
+The SmartScreen and Gatekeeper rows describe what these systems usually do with downloaded files.
+They have not been reproduced, because the Windows and macOS routes are not tested yet.
 
 ---
 
